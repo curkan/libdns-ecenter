@@ -141,16 +141,17 @@ func (p *Provider) mergeRRSet(ctx context.Context, zoneName, fqdn, rtype string,
 	}
 
 	for _, rec := range incoming {
-		if _, dup := existing[rec.Value]; dup {
+		rr := rec.RR()
+		if _, dup := existing[rr.Data]; dup {
 			continue
 		}
-		merged = append(merged, resourceRecord{Content: []string{rec.Value}, Enabled: true})
-		existing[rec.Value] = struct{}{}
+		merged = append(merged, resourceRecord{Content: []string{rr.Data}, Enabled: true})
+		existing[rr.Data] = struct{}{}
 	}
 
 	ttl := current.TTL
 	for _, rec := range incoming {
-		if t := ttlSeconds(rec.TTL); t > ttl {
+		if t := ttlSeconds(rec.RR().TTL); t > ttl {
 			ttl = t
 		}
 	}
@@ -222,7 +223,7 @@ func (p *Provider) DeleteRecords(ctx context.Context, zone string, records []lib
 
 		toDelete := make(map[string]struct{}, len(recs))
 		for _, r := range recs {
-			toDelete[r.Value] = struct{}{}
+			toDelete[r.RR().Data] = struct{}{}
 		}
 
 		remaining := make([]resourceRecord, 0, len(current.ResourceRecords))
@@ -265,13 +266,14 @@ type rrsetKey struct {
 }
 
 // groupByNameAndType группирует входящие libdns.Record по (полное имя, тип).
-// libdns.Record.Name — относительное имя в зоне; для URL EC нужен FQDN.
+// Имя в RR — относительное к зоне; для URL EC нужен FQDN.
 func groupByNameAndType(records []libdns.Record, zoneName string) map[rrsetKey][]libdns.Record {
 	groups := make(map[rrsetKey][]libdns.Record)
 	for _, r := range records {
+		rr := r.RR()
 		key := rrsetKey{
-			fqdn:  absoluteName(r.Name, zoneName),
-			rtype: r.Type,
+			fqdn:  absoluteName(rr.Name, zoneName),
+			rtype: rr.Type,
 		}
 		groups[key] = append(groups[key], r)
 	}
@@ -319,12 +321,13 @@ func buildRRSet(records []libdns.Record) rrSet {
 	ttl := 0
 	seen := make(map[string]struct{}, len(records))
 	for _, r := range records {
-		if _, dup := seen[r.Value]; dup {
+		rr := r.RR()
+		if _, dup := seen[rr.Data]; dup {
 			continue
 		}
-		seen[r.Value] = struct{}{}
-		rrs = append(rrs, resourceRecord{Content: []string{r.Value}, Enabled: true})
-		if t := ttlSeconds(r.TTL); t > ttl {
+		seen[rr.Data] = struct{}{}
+		rrs = append(rrs, resourceRecord{Content: []string{rr.Data}, Enabled: true})
+		if t := ttlSeconds(rr.TTL); t > ttl {
 			ttl = t
 		}
 	}
@@ -336,6 +339,10 @@ func buildRRSet(records []libdns.Record) rrSet {
 
 // rrsetsToRecords раскрывает список RRSet в плоский список libdns.Record.
 // Каждый элемент content[] становится отдельной libdns.Record.
+//
+// Возвращаются конкретные типы (libdns.TXT, libdns.Address, libdns.CNAME, ...)
+// через RR.Parse(); если тип не распознан или значение не парсится —
+// возвращается opaque libdns.RR (это допустимо документацией libdns v1.x).
 func rrsetsToRecords(rrsets []rrSet, zoneName string) []libdns.Record {
 	out := make([]libdns.Record, 0, len(rrsets))
 	for _, rs := range rrsets {
@@ -343,12 +350,17 @@ func rrsetsToRecords(rrsets []rrSet, zoneName string) []libdns.Record {
 		ttl := time.Duration(rs.TTL) * time.Second
 		for _, rr := range rs.ResourceRecords {
 			for _, c := range rr.Content {
-				out = append(out, libdns.Record{
-					Type:  rs.Type,
-					Name:  name,
-					Value: c,
-					TTL:   ttl,
-				})
+				raw := libdns.RR{
+					Type: rs.Type,
+					Name: name,
+					Data: c,
+					TTL:  ttl,
+				}
+				if parsed, err := raw.Parse(); err == nil {
+					out = append(out, parsed)
+				} else {
+					out = append(out, raw)
+				}
 			}
 		}
 	}

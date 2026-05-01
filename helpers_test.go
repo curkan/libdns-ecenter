@@ -46,9 +46,9 @@ func TestRelativeName(t *testing.T) {
 
 func TestBuildRRSet_Dedup(t *testing.T) {
 	records := []libdns.Record{
-		{Type: "TXT", Name: "_acme-challenge", Value: "a", TTL: 60 * time.Second},
-		{Type: "TXT", Name: "_acme-challenge", Value: "a", TTL: 60 * time.Second}, // дубль
-		{Type: "TXT", Name: "_acme-challenge", Value: "b", TTL: 120 * time.Second},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "a", TTL: 60 * time.Second},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "a", TTL: 60 * time.Second}, // дубль
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "b", TTL: 120 * time.Second},
 	}
 	got := buildRRSet(records)
 
@@ -70,7 +70,7 @@ func TestBuildRRSet_Dedup(t *testing.T) {
 
 func TestBuildRRSet_DefaultTTLWhenZero(t *testing.T) {
 	records := []libdns.Record{
-		{Type: "TXT", Name: "x", Value: "v"}, // TTL = 0
+		libdns.RR{Type: "TXT", Name: "x", Data: "v"}, // TTL = 0
 	}
 	got := buildRRSet(records)
 	if got.TTL != defaultTTL {
@@ -80,10 +80,10 @@ func TestBuildRRSet_DefaultTTLWhenZero(t *testing.T) {
 
 func TestGroupByNameAndType(t *testing.T) {
 	records := []libdns.Record{
-		{Type: "TXT", Name: "_acme-challenge", Value: "a"},
-		{Type: "TXT", Name: "_acme-challenge", Value: "b"},
-		{Type: "A", Name: "@", Value: "1.2.3.4"},
-		{Type: "TXT", Name: "_acme-challenge.foo", Value: "c"},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "a"},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "b"},
+		libdns.RR{Type: "A", Name: "@", Data: "1.2.3.4"},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge.foo", Data: "c"},
 	}
 	groups := groupByNameAndType(records, "example.com")
 

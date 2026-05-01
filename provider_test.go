@@ -183,7 +183,7 @@ func TestAppendRecords_HappyPath(t *testing.T) {
 	p := providerWith(ts)
 
 	added, err := p.AppendRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "_acme-challenge", Value: "abc", TTL: 60 * time.Second},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "abc", TTL: 60 * time.Second},
 	})
 	if err != nil {
 		t.Fatalf("AppendRecords: %v", err)
@@ -223,8 +223,8 @@ func TestAppendRecords_MergeOn409_NoDuplicates(t *testing.T) {
 
 	// Теперь добавляем второе значение (wildcard-челлендж) + дубль (должен быть отфильтрован).
 	_, err := p.AppendRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "_acme-challenge", Value: "new-value", TTL: 300 * time.Second},
-		{Type: "TXT", Name: "_acme-challenge", Value: "existing-value"}, // дубль
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "new-value", TTL: 300 * time.Second},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "existing-value"}, // дубль
 	})
 	if err != nil {
 		t.Fatalf("AppendRecords: %v", err)
@@ -257,7 +257,7 @@ func TestAppendRecords_MergeOn409_TTLTakesMax(t *testing.T) {
 	}
 
 	_, err := p.AppendRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "x", Value: "b", TTL: 600 * time.Second},
+		libdns.RR{Type: "TXT", Name: "x", Data: "b", TTL: 600 * time.Second},
 	})
 	if err != nil {
 		t.Fatalf("AppendRecords: %v", err)
@@ -279,7 +279,7 @@ func TestSetRecords_OverwritesExisting(t *testing.T) {
 	}
 
 	_, err := p.SetRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "x", Value: "fresh", TTL: 120 * time.Second},
+		libdns.RR{Type: "TXT", Name: "x", Data: "fresh", TTL: 120 * time.Second},
 	})
 	if err != nil {
 		t.Fatalf("SetRecords: %v", err)
@@ -299,7 +299,7 @@ func TestSetRecords_CreatesIfMissing(t *testing.T) {
 	p := providerWith(ts)
 
 	_, err := p.SetRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "new", Value: "v"},
+		libdns.RR{Type: "TXT", Name: "new", Data: "v"},
 	})
 	if err != nil {
 		t.Fatalf("SetRecords: %v", err)
@@ -327,7 +327,7 @@ func TestDeleteRecords_PartialRRSet(t *testing.T) {
 	}
 
 	_, err := p.DeleteRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "_acme-challenge", Value: "delete-me"},
+		libdns.RR{Type: "TXT", Name: "_acme-challenge", Data: "delete-me"},
 	})
 	if err != nil {
 		t.Fatalf("DeleteRecords: %v", err)
@@ -356,7 +356,7 @@ func TestDeleteRecords_LastValueRemovesRRSet(t *testing.T) {
 	}
 
 	_, err := p.DeleteRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "x", Value: "only"},
+		libdns.RR{Type: "TXT", Name: "x", Data: "only"},
 	})
 	if err != nil {
 		t.Fatalf("DeleteRecords: %v", err)
@@ -371,7 +371,7 @@ func TestDeleteRecords_NotFound_Idempotent(t *testing.T) {
 	p := providerWith(ts)
 
 	deleted, err := p.DeleteRecords(context.Background(), "example.com.", []libdns.Record{
-		{Type: "TXT", Name: "ghost", Value: "anything"},
+		libdns.RR{Type: "TXT", Name: "ghost", Data: "anything"},
 	})
 	if err != nil {
 		t.Fatalf("DeleteRecords on missing: %v (must be idempotent)", err)
